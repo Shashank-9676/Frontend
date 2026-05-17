@@ -12,21 +12,26 @@ function Home() {
     const [results, setResults] = useState([])
     const [totalResults, setTotalResults] = useState(0)
     const [response, setResponse] = useState(true)
-    const searchMovies = async() => {
+    const searchMovies = async(isNewSearch = false) => {
         if (search.length < 3) {
             setError('Please enter at least 3 characters')
             setResults([])
             return
         }
         setLoading(true)
-        const response = await fetch(`https://www.omdbapi.com/?s=${search}&page=${page}&apikey=89882e4e`)
+        const currentPage = isNewSearch ? 1 : page;
+        const response = await fetch(`https://www.omdbapi.com/?s=${search}&page=${currentPage}&apikey=89882e4e`)
         const data = await response.json()
         setResponse(data.Response)
         if (data.Response === 'False') {
-            setResults([])
+            if (isNewSearch) setResults([])
         } else {
-            setResults(prevResults => [...prevResults, ...data.Search])
-            setPage(page => page + 1);
+            if (isNewSearch) {
+                setResults(data.Search)
+            } else {
+                setResults(prevResults => [...prevResults, ...data.Search])
+            }
+            setPage(currentPage + 1);
             setTotalResults(parseInt(data.totalResults))
         }
         setLoading(false)
@@ -34,7 +39,7 @@ function Home() {
     }
     const handleKeyDown = (e) => {
         if (e.key === 'Enter') {
-            searchMovies()
+            searchMovies(true)
         }
     }
 
@@ -78,7 +83,7 @@ function Home() {
                 />
               </div>
               <button
-                onClick={searchMovies}
+                onClick={() => searchMovies(true)}
                 disabled={loading}
                 className="px-8 py-3 bg-gradient-to-r from-red-600 to-orange-600 text-white font-semibold rounded-xl shadow-lg hover:shadow-red-600/50 transform hover:scale-105 active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none cursor-pointer"
               >
@@ -146,7 +151,7 @@ function Home() {
             {(page - 1) * 10 < totalResults && (
               <div className="flex justify-center pt-8">
                 <button
-                  onClick={searchMovies}
+                  onClick={() => searchMovies(false)}
                   disabled={loading}
                   className="px-8 py-4 bg-gray-800/80 hover:bg-gray-800 border border-gray-700  cursor-pointer hover:border-red-600/50 rounded-xl text-white font-semibold shadow-lg hover:shadow-red-600/30 transform hover:scale-105 active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-3"
                 >

@@ -16,7 +16,8 @@ function Signup() {
     const handleSignup = async(e) => {
         e.preventDefault()
         setIsLoading(true);
-        const response = await fetch('https://movie-reviews-c3h8.onrender.com/auth/register',{
+        const API_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
+        const response = await fetch(`${API_URL}/auth/register`,{
             method:"POST",
             headers: {
                     "Content-Type": "application/json"

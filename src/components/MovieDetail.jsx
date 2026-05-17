@@ -3,8 +3,12 @@ import { Star } from "lucide-react";
 import { useParams } from "react-router";
 import Cookies from "js-cookie";
 import Header from "./Header";
-import { Award, Calendar, Clock, Film, Globe, MessageSquare, TrendingUp, Users, X} from "lucide-react";
+import { Award, Calendar, Clock, Film, Globe, MessageSquare, TrendingUp, Users, X, Heart} from "lucide-react";
 import { ProgressBar } from 'react-loader-spinner';
+import { toast } from "react-hot-toast";
+import ReviewModal from "./ReviewModal";
+import FavouriteModal from "./FavouriteModal";
+
 export default function MovieDetail() {
   const { id } = useParams();
   const [data, setData] = useState(null);
@@ -15,13 +19,19 @@ export default function MovieDetail() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [errorPop, setErrorPop] = useState("");
+  const [showFavModal, setShowFavModal] = useState(false);
+  const [favDescription, setFavDescription] = useState("");
+  const [favError, setFavError] = useState("");
+  const [isFavourite, setIsFavourite] = useState(false);
+  const [favouriteId, setFavouriteId] = useState(null);
   const token = Cookies.get("jwt_token");
   const func = () => {
     const fetchMovie = async () => {
       try {
         setLoading(true);
+        const API_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
         const res = await fetch(
-          `https://movie-reviews-c3h8.onrender.com/movies/${id}/reviews`,
+          `${API_URL}/movies/${id}/reviews`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -42,6 +52,24 @@ export default function MovieDetail() {
         const result = await res.json();
         setData(result);
         setError("");
+
+        // Check if favourite
+        try {
+          const favRes = await fetch(`${API_URL}/favourites`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (favRes.ok) {
+            const favs = await favRes.json();
+            const existingFav = favs.find(fav => fav.imdbID === id);
+            if (existingFav) {
+              setIsFavourite(true);
+              setFavouriteId(existingFav._id);
+            }
+          }
+        } catch (e) {
+          console.error("Error fetching favourites", e);
+        }
+
       } catch (err) {
         setError(err.message);
       } finally {
@@ -55,8 +83,9 @@ export default function MovieDetail() {
   const handleAddReview = async (e) => {
     e.preventDefault();
     try {
+      const API_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
       const res = await fetch(
-        `https://movie-reviews-c3h8.onrender.com/movies/${id}/reviews`,
+        `${API_URL}/movies/${id}/reviews`,
         {
           method: "POST",
           headers: {
@@ -71,13 +100,67 @@ export default function MovieDetail() {
         throw new Error("Failed to add review");
       }
       func();
-
       setRating(0);
       setComment("");
       setShowModal(false);
+      toast.success("Review posted successfully!");
     } catch (err) {
       console.log(err);
       setErrorPop("*Please add a comment");
+      toast.error("Failed to post review");
+    }
+  };
+
+  const handleAddFavourite = async (e) => {
+    e.preventDefault();
+    try {
+      const API_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
+      const res = await fetch(`${API_URL}/favourites`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          imdbID: id,
+          title: data?.movieDetails?.Title,
+          poster: data?.movieDetails?.Poster,
+          description: favDescription,
+        }),
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        throw new Error(result.message || "Failed to add favourite");
+      }
+      setShowFavModal(false);
+      setFavDescription("");
+      setIsFavourite(true);
+      if (result.favourite && result.favourite._id) {
+        setFavouriteId(result.favourite._id);
+      }
+      toast.success("Added to Favourites!");
+    } catch (err) {
+      setFavError(err.message);
+      toast.error(err.message);
+    }
+  };
+
+  const handleRemoveFavourite = async () => {
+    if (!favouriteId) return;
+    try {
+      const API_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
+      const res = await fetch(`${API_URL}/favourites/${favouriteId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) throw new Error("Failed to remove favourite");
+      setIsFavourite(false);
+      setFavouriteId(null);
+      toast.success("Removed from Favourites!");
+    } catch (err) {
+      toast.error(err.message);
     }
   };
 
@@ -130,6 +213,24 @@ export default function MovieDetail() {
               <h1 className="text-5xl font-bold text-white mb-3">
                 {movieDetails.Title}
               </h1>
+              {!isFavourite ? (
+                <button
+                  onClick={() => setShowFavModal(true)}
+                  className="mb-4 px-4 py-2 w-fit bg-pink-600/20 text-pink-400 hover:bg-pink-600/30 border border-pink-600/30 font-semibold rounded-xl transition-all duration-200 flex items-center gap-2 cursor-pointer"
+                >
+                  <Heart className="w-5 h-5" />
+                  Add to Favourites
+                </button>
+              ) : (
+                <button
+                  onClick={handleRemoveFavourite}
+                  className="mb-4 px-4 py-2 w-fit bg-gray-800/50 hover:bg-gray-800 text-pink-500 border border-gray-700/50 hover:border-red-900/50 font-semibold rounded-xl flex items-center gap-2 cursor-pointer transition-all"
+                  title="Click to remove from favourites"
+                >
+                  <Heart className="w-5 h-5 fill-pink-500 text-pink-500" />
+                  Added to Favourites
+                </button>
+              )}
               <div className="flex flex-wrap items-center gap-4 text-gray-300 mb-4">
                 <span className="flex items-center gap-1">
                   <Calendar className="w-4 h-4 text-amber-400" />
@@ -435,92 +536,28 @@ export default function MovieDetail() {
         </div>
       </div>
 
-      {/* Add Review Modal */}
-      {showModal && (
-        <div className="fixed inset-0 flex items-center justify-center backdrop-blur-md bg-gray-950/80 z-50 p-4">
-          <div className="bg-gray-900 rounded-2xl w-full max-w-md shadow-2xl border border-gray-800 relative">
-            {/* Close Button */}
-            <button
-              onClick={() => setShowModal(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors cursor-pointer"
-            >
-              <X className="w-6 h-6" />
-            </button>
+      {/* Modals */}
+      <ReviewModal
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        onSubmit={handleAddReview}
+        rating={rating}
+        setRating={setRating}
+        hover={hover}
+        setHover={setHover}
+        comment={comment}
+        setComment={setComment}
+        errorPop={errorPop}
+      />
 
-            <div className="p-6">
-              <h3 className="text-2xl font-bold text-white mb-6 flex items-center gap-2">
-                <Star className="w-6 h-6 text-amber-400" />
-                Write Your Review
-              </h3>
-
-              {/* Star Rating */}
-              <div className="mb-6">
-                <label className="block text-gray-300 font-medium mb-3">
-                  Your Rating
-                </label>
-                <div className="flex gap-2">
-                  {Array.from({ length: 5 }, (_, i) => (
-                    <Star
-                      key={i}
-                      size={36}
-                      onClick={() => setRating(i + 1)}
-                      onMouseEnter={() => setHover(i + 1)}
-                      onMouseLeave={() => setHover(0)}
-                      className={`cursor-pointer transition-all ${
-                        (hover || rating) > i
-                          ? "fill-amber-400 text-amber-400 scale-110"
-                          : "text-gray-600 hover:text-gray-500"
-                      }`}
-                    />
-                  ))}
-                </div>
-                {rating > 0 && (
-                  <p className="text-amber-400 mt-2 text-sm font-semibold">
-                    {rating} {rating === 1 ? "star" : "stars"} selected
-                  </p>
-                )}
-              </div>
-
-              {/* Comment */}
-              <div className="mb-6">
-                <label className="block text-gray-300 font-medium mb-3">
-                  Your Review
-                </label>
-                <textarea
-                  className="w-full bg-gray-800 border border-gray-700 rounded-xl p-4 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-red-600 focus:border-transparent transition-all resize-none"
-                  rows="4"
-                  placeholder="Share your thoughts about this movie..."
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                ></textarea>
-              </div>
-
-              {/* Error Message */}
-              {errorPop && (
-                <div className="mb-4 p-3 bg-red-900/20 border border-red-600/50 rounded-lg text-red-300 text-sm">
-                  {errorPop}
-                </div>
-              )}
-
-              {/* Buttons */}
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setShowModal(false)}
-                  className="flex-1 px-4 py-3 bg-gray-800 hover:bg-gray-700 text-white font-semibold rounded-xl transition-colors border border-gray-700 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleAddReview}
-                  className="flex-1 px-4 py-3 bg-gradient-to-r from-red-600 to-orange-600 text-white font-semibold rounded-xl shadow-lg hover:shadow-red-600/50 transform hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer"
-                >
-                  Post Review
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <FavouriteModal
+        isOpen={showFavModal}
+        onClose={() => setShowFavModal(false)}
+        onSubmit={handleAddFavourite}
+        description={favDescription}
+        setDescription={setFavDescription}
+        error={favError}
+      />
     </div>
   );
 }

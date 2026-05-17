@@ -50,6 +50,9 @@ function Header() {
               <a href="/about" className="text-sm text-gray-300 hover:text-white transition-colors">
                 About Us
               </a>
+              <a href="/favourites" className="text-sm text-gray-300 hover:text-white transition-colors flex items-center gap-1">
+                <Star className="w-4 h-4 text-amber-400" /> Favourites
+              </a>
               {/* <a href="" className="text-sm text-gray-300 hover:text-white transition-colors">
                 Contact Us
               </a> */}
@@ -80,12 +83,17 @@ function Header() {
         {/* Mobile Menu */}
         {isMenuOpen && (
           <div className="md:hidden py-4 space-y-3 border-t border-gray-800 animate-fadeIn">
-            <button className="w-full text-left px-4 py-3 text-gray-300 hover:text-white hover:bg-gray-800/50 rounded-lg transition-all flex items-center gap-3 ">
+            <button onClick={() => navigate('/')} className="w-full text-left px-4 py-3 text-gray-300 hover:text-white hover:bg-gray-800/50 rounded-lg transition-all flex items-center gap-3 ">
               <span className="font-medium">Home</span>
             </button>
             
             <button className="w-full text-left px-4 py-3 text-gray-300 hover:text-white hover:bg-gray-800/50 rounded-lg transition-all flex items-center gap-3">
               <span className="font-medium">Contact Us</span>
+            </button>
+            
+            <button onClick={() => navigate('/favourites')} className="w-full text-left px-4 py-3 text-gray-300 hover:text-white hover:bg-gray-800/50 rounded-lg transition-all flex items-center gap-3">
+              <Star className="w-5 h-5 text-amber-400" />
+              <span className="font-medium">Favourites</span>
             </button>
             
             {/* <button className="w-full text-left px-4 py-3 text-gray-300 hover:text-white hover:bg-gray-800/50 rounded-lg transition-all flex items-center gap-3">
